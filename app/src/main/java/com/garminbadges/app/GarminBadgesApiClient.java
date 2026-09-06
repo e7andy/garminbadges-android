@@ -26,8 +26,12 @@ public class GarminBadgesApiClient {
     }
 
     public String getBadges() throws IOException {
+        // include_outdated=true is required: badges with a past end_date must still be
+        // considered for repeat-history backfill (see repeatableSiteIds in SyncManager),
+        // or repeats of already-expired seasonal badges silently stop getting synced
+        // historical earn dates.
         Request request = new Request.Builder()
-            .url(BASE_URL + "/badges")
+            .url(BASE_URL + "/badges?include_outdated=true")
             .header("Authorization", "Bearer " + apiKey)
             .header("Accept", "application/json")
             .build();
