@@ -163,12 +163,15 @@ public class SyncManager {
             }
 
             Map<Integer, Integer> maxEarnedByBadge = new HashMap<>();
+            Map<Integer, Integer> limitByBadge = new HashMap<>(); // badgeLimitCount (e.g. 250)
             for (int i = 0; i < earned.length(); i++) {
                 JSONObject b = earned.getJSONObject(i);
                 int id = b.optInt("badgeId", 0);
                 if (id == 0) continue;
                 int num = b.optInt("badgeEarnedNumber", b.optInt("earnedNumber", 1));
                 if (num > maxEarnedByBadge.getOrDefault(id, 0)) maxEarnedByBadge.put(id, num);
+                int limit = b.optInt("badgeLimitCount", 0);
+                if (limit > 0) limitByBadge.put(id, limit);
             }
 
             List<Integer> repeatBadgeIds = new ArrayList<>();
@@ -245,6 +248,29 @@ public class SyncManager {
                 int badgeId = b.optInt("badgeId", 0);
                 if (badgeId == 0) continue;
                 int num = b.optInt("badgeEarnedNumber", b.optInt("earnedNumber", 1));
+
+                // The v2 history has no per-entry earn number — entries are numbered by
+                // position, newest first. When several earns share one timestamp,
+                // badge/earned can name a different one of them as "latest" than v2's
+                // order does. Storing both would duplicate that earn and drop another, so
+                // when v2 already lists this earn (same assoc_data_id) under a different
+                // number, let the v2 record stand and skip this one.
+                String earnedAssocId = b.optString("badgeAssocDataId", "");
+                Map<Integer, JSONObject> repeatMap = repeatableEarns.get(badgeId);
+                if (repeatMap != null && !earnedAssocId.isEmpty()) {
+                    boolean listed = false;
+                    boolean listedAtSameNumber = false;
+                    for (Map.Entry<Integer, JSONObject> e : repeatMap.entrySet()) {
+                        JSONObject info = e.getValue();
+                        if (!info.isNull("assoc_data_id")
+                                && earnedAssocId.equals(info.optString("assoc_data_id", ""))) {
+                            listed = true;
+                            if (e.getKey() == num) listedAtSameNumber = true;
+                        }
+                    }
+                    if (listed && !listedAtSameNumber) continue;
+                }
+
                 String key = badgeId + ":" + num;
                 if (seen.contains(key)) continue;
                 seen.add(key);
@@ -283,6 +309,11 @@ public class SyncManager {
                 }
 
                 int lastNum = detail.optInt("badgeEarnedNumber", 0);
+
+                // A badge that has reached its earn limit can't be earned again.
+                int limit = detail.optInt("badgeLimitCount", limitByBadge.getOrDefault(badgeId, 0));
+                if (limit > 0 && lastNum >= limit) continue;
+
                 int num = lastNum + 1;
                 String key = badgeId + ":" + num;
                 if (seen.contains(key)) continue;
