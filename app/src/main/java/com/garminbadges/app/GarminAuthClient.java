@@ -48,12 +48,12 @@ public class GarminAuthClient {
     private static final String SSO_SIGNIN = "https://sso.garmin.com/sso/signin";
     private static final String MFA_URL =
         "https://sso.garmin.com/sso/verifyMFA/loginEnterMfaCode";
-    private static final String DI_TOKEN_URL =
+    static final String DI_TOKEN_URL =
         "https://diauth.garmin.com/di-oauth2-service/oauth/token";
     private static final String GRANT_TYPE_TICKET =
         "https://connectapi.garmin.com/di-oauth2-service/oauth/grant/service_ticket";
 
-    private static final String[] CLIENT_IDS = {
+    static final String[] CLIENT_IDS = {
         "GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2",
         "GARMIN_CONNECT_MOBILE_ANDROID_DI_2024Q4",
         "GARMIN_CONNECT_MOBILE_ANDROID_DI",
