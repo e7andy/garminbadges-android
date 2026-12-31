@@ -42,7 +42,6 @@ public class MainActivity extends AppCompatActivity {
     private Button btnSync;
 
     private String accessToken = "";
-    private String refreshToken = "";
     private Button btnSignIn;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -89,7 +88,6 @@ public class MainActivity extends AppCompatActivity {
 
         // Restore saved session
         accessToken = prefs.getString(PREF_GARMIN_ACCESS_TOKEN, "");
-        refreshToken = prefs.getString(PREF_GARMIN_REFRESH_TOKEN, "");
         String garminEmail = prefs.getString(PREF_GARMIN_EMAIL, "");
         if (!accessToken.isEmpty()) {
             String label = garminEmail.isEmpty() ? getString(R.string.signed_in_garmin)
@@ -114,7 +112,7 @@ public class MainActivity extends AppCompatActivity {
         if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
 
         accessToken = result.getData().getStringExtra(AuthActivity.EXTRA_ACCESS_TOKEN);
-        refreshToken = result.getData().getStringExtra(AuthActivity.EXTRA_REFRESH_TOKEN);
+        String refreshToken = result.getData().getStringExtra(AuthActivity.EXTRA_REFRESH_TOKEN);
         String email = result.getData().getStringExtra(AuthActivity.EXTRA_EMAIL);
         if (accessToken == null) accessToken = "";
         if (refreshToken == null) refreshToken = "";
@@ -140,7 +138,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void signOut() {
         accessToken = "";
-        refreshToken = "";
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .remove(PREF_GARMIN_ACCESS_TOKEN)
             .remove(PREF_GARMIN_REFRESH_TOKEN)
@@ -153,7 +150,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleAuthExpired() {
         accessToken = "";
-        refreshToken = "";
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .remove(PREF_GARMIN_ACCESS_TOKEN)
             .remove(PREF_GARMIN_REFRESH_TOKEN)
@@ -182,7 +178,9 @@ public class MainActivity extends AppCompatActivity {
         btnSync.setEnabled(false);
         tvLog.setText("");
 
-        GarminApiClient garminClient = new GarminApiClient(httpClient, accessToken);
+        GarminApiClient garminClient = new GarminApiClient(httpClient,
+            new GarminTokenManager(httpClient, new PrefsTokenStore(
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE))));
         GarminBadgesApiClient badgesClient = new GarminBadgesApiClient(httpClient, apiKey);
         SyncManager syncManager = new SyncManager(garminClient, badgesClient);
 
@@ -238,5 +236,33 @@ public class MainActivity extends AppCompatActivity {
         String current = tvLog.getText().toString();
         tvLog.setText(current.isEmpty() ? message : current + "\n" + message);
         scrollLog.post(() -> scrollLog.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private static class PrefsTokenStore implements GarminTokenManager.Store {
+        private final SharedPreferences prefs;
+
+        PrefsTokenStore(SharedPreferences prefs) {
+            this.prefs = prefs;
+        }
+
+        @Override
+        public String getAccessToken() {
+            return prefs.getString(PREF_GARMIN_ACCESS_TOKEN, "");
+        }
+
+        @Override
+        public String getRefreshToken() {
+            return prefs.getString(PREF_GARMIN_REFRESH_TOKEN, "");
+        }
+
+        @Override
+        public void save(String accessToken, String refreshToken) {
+            // commit(), not apply(): called off the main thread, and losing the new refresh
+            // token to a killed process would force a new sign-in.
+            prefs.edit()
+                .putString(PREF_GARMIN_ACCESS_TOKEN, accessToken)
+                .putString(PREF_GARMIN_REFRESH_TOKEN, refreshToken)
+                .commit();
+        }
     }
 }

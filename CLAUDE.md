@@ -43,7 +43,8 @@ The sync flow is a Java port of `sync.js` from the sibling `garminbadges-updater
 |---|---|
 | `GarminAuthClient` | Programmatic SSO login via `sso.garmin.com` embed widget; handles MFA; exchanges the service ticket for OAuth2 tokens at `diauth.garmin.com` |
 | `AuthActivity` | Native two-step login UI (email/password → optional MFA code); delegates all network work to `GarminAuthClient`; returns `accessToken` + `refreshToken` via `Intent` extras |
-| `GarminApiClient` | OkHttp wrapper for `https://connectapi.garmin.com` calls; attaches `Authorization: Bearer <accessToken>` on every request |
+| `GarminTokenManager` | Supplies the access token for a sync; renews it via the `refresh_token` grant shortly before the JWT expires, or once after a 401/403, and saves the (possibly rotated) tokens |
+| `GarminApiClient` | OkHttp wrapper for `https://connectapi.garmin.com` calls; attaches `Authorization: Bearer <accessToken>` on every request and retries once with a renewed token on 401/403 |
 | `GarminBadgesApiClient` | OkHttp wrapper for `https://api.garminbadges.com/api`; handles `/badges` (GET) and `/sync` (POST) |
 | `SyncManager` | Orchestrates the full sync; runs on a caller-supplied background thread; uses an internal 8-thread pool for parallel badge-detail and repeatable-earn fetches; reports progress via `Callback` |
 | `MainActivity` | UI: API key field, Sign In/Sign Out button, Sync Now button, scrolling progress log; persists state in `SharedPreferences`; posts UI updates via `Handler(Looper.getMainLooper())` |
@@ -63,6 +64,7 @@ Authentication uses Garmin's SSO embed widget flow — the same approach used by
 6. The service ticket is exchanged for OAuth2 tokens at `https://diauth.garmin.com/di-oauth2-service/oauth/token`, trying three Android client IDs in order: `GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2`, `GARMIN_CONNECT_MOBILE_ANDROID_DI_2024Q4`, `GARMIN_CONNECT_MOBILE_ANDROID_DI`.
 7. `AuthActivity` returns `accessToken` and `refreshToken` in the result `Intent`.
 8. `MainActivity` persists both tokens in `SharedPreferences` and enables the Sync button.
+9. During a sync, `GarminTokenManager` renews the access token when needed. The user only has to sign in again when Garmin rejects the refresh token; temporary failures (network, 5xx) keep the saved tokens.
 
 ### Sync logic
 
@@ -129,7 +131,7 @@ Record schema:
 
 ## SharedPreferences keys
 
-All stored under `"app_prefs"`:
+All stored under `"app_prefs"`, which is excluded from cloud backup and device transfer (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`):
 
 | Key | Value |
 |---|---|

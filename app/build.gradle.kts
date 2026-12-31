@@ -10,8 +10,8 @@ android {
         applicationId = "com.garminbadges.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2.1"
+        versionCode = 7
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.constraintlayout)
     implementation(libs.okhttp)
     testImplementation(libs.junit)
+    testImplementation(libs.json) // android.jar only has stubs of org.json
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
 }
